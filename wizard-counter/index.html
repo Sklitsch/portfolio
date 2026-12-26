@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101815">
+  <title>Der Block der Wahrheit – Wizard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="title-block">
+      <div class="brand-mark" aria-hidden="true">W</div>
+      <div>
+        <p class="eyebrow">Der digitale Wertungsblock</p>
+        <h1>Der Block der Wahrheit</h1>
+        <p class="subtitle">Wizard · Ansagen, Stiche und Punkte auf einen Blick</p>
+      </div>
+    </div>
+    <div class="game-controls">
+      <label class="player-count-control" for="player-count">
+        <span>Spielerzahl</span>
+        <select id="player-count">
+          <option value="auto">Automatisch nach Namen</option>
+          <option value="3">3 Spieler</option>
+          <option value="4">4 Spieler</option>
+          <option value="5">5 Spieler</option>
+          <option value="6">6 Spieler</option>
+        </select>
+      </label>
+      <button class="new-game-button" id="new-game" type="button">Neues Spiel</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="scorecard-panel" aria-label="Wizard-Wertung">
+      <div class="scorecard-toolbar">
+        <p id="game-status" aria-live="polite">3 Spieler · 20 Runden</p>
+        <p class="save-status" id="save-status" role="status" aria-live="polite">Spielstand wird lokal gespeichert</p>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="Wertungstabelle, horizontal scrollbar auf kleinen Bildschirmen">
+        <table class="scorecard">
+          <thead>
+            <tr id="player-headings">
+              <th class="round-heading" scope="col">Runde</th>
+            </tr>
+            <tr class="field-label-row" aria-hidden="true">
+              <th class="round-heading"></th>
+              <td><div class="field-labels"><span>Ansage</span><span>Gemacht</span><span>Punkte gesamt</span></div></td>
+              <td><div class="field-labels"><span>Ansage</span><span>Gemacht</span><span>Punkte gesamt</span></div></td>
+              <td><div class="field-labels"><span>Ansage</span><span>Gemacht</span><span>Punkte gesamt</span></div></td>
+              <td><div class="field-labels"><span>Ansage</span><span>Gemacht</span><span>Punkte gesamt</span></div></td>
+              <td><div class="field-labels"><span>Ansage</span><span>Gemacht</span><span>Punkte gesamt</span></div></td>
+              <td><div class="field-labels"><span>Ansage</span><span>Gemacht</span><span>Punkte gesamt</span></div></td>
+            </tr>
+          </thead>
+          <tbody id="rounds"></tbody>
+        </table>
+      </div>
+      <p class="scoring-note">Richtige Ansage: 20 + 10 je Stich. Daneben: −10 je Stich Differenz.</p>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
