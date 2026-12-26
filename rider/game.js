@@ -8,6 +8,7 @@
     { name: "NOVA", color: "#aa85ff", price: 180, style: "03 / NIGHTSHIFT" },
     { name: "SOLAR", color: "#ffd66e", price: 350, style: "04 / SUNRUNNER" },
   ];
+  const featureCycle = ["straight", "hill", "climb", "descent", "ramp", "gap", "hill", "straight", "gap", "ramp", "descent"];
   const $ = (selector) => document.querySelector(selector);
   const canvas = $("#game-canvas");
   const ctx = canvas.getContext("2d");
@@ -37,7 +38,8 @@
   let distanceAtStart = 0;
   let lastSegmentX = 0;
   let currentGroundY = 0;
-  let jumpSoundCooldown = 0;
+  let segmentIndex = 0;
+  let featureOffset = 0;
   let settingsReturnScreen = "home";
 
   function loadProfile() {
@@ -107,49 +109,76 @@
     runCoins = 0;
     distanceAtStart = 0;
     const baseY = height * 0.72;
-    rider = { x: 120, y: baseY - 30, vx: 230, vy: 0, angle: 0, angularVelocity: 0, grounded: true, airTime: 0, rotationTotal: 0, wheels: 0 };
+    rider = {
+      x: 120,
+      y: baseY - 13,
+      vx: 220,
+      vy: 0,
+      angle: 0,
+      angularVelocity: 0,
+      grounded: true,
+      airTime: 0,
+      rotationTotal: 0,
+      lastGroundSlope: 0,
+      lastGroundRamp: false,
+    };
     terrain.push({ x: -220, y: baseY, gap: false });
-    terrain.push({ x: 600, y: baseY, gap: false });
-    lastSegmentX = 600;
+    terrain.push({ x: 1100, y: baseY, gap: false });
+    lastSegmentX = 1100;
     currentGroundY = baseY;
-    while (lastSegmentX < width + 1400) addTerrainSegment();
+    segmentIndex = 0;
+    featureOffset = Math.floor(Math.random() * featureCycle.length);
+    while (lastSegmentX < width + 1800) addTerrainSegment();
   }
 
   function addTerrainSegment() {
     const difficulty = Math.min(1, Math.max(0, score / 14000));
-    const kind = Math.random();
-    const length = randomBetween(190, 390);
-    let y = currentGroundY;
-    let gap = false;
-    if (kind < 0.18 + difficulty * 0.1) {
-      gap = true;
-      y += randomBetween(-15, 25);
-    } else if (kind < 0.38) {
-      y += randomBetween(-80, -35);
-    } else if (kind < 0.58) {
-      y += randomBetween(35, 75);
-    } else if (kind < 0.76) {
-      y += randomBetween(-42, 42);
+    const feature = segmentIndex < 4
+      ? ["straight", "hill", "straight", "climb"][segmentIndex]
+      : featureCycle[(segmentIndex - 4 + featureOffset) % featureCycle.length];
+    segmentIndex += 1;
+    const startX = lastSegmentX;
+    const startY = currentGroundY;
+    const length = feature === "hill" ? randomBetween(360, 480) : randomBetween(260, 390);
+    const point = (x, y, extra = {}) => terrain.push({ x, y, gap: false, ...extra });
+    const clampY = (y) => Math.max(height * 0.42, Math.min(height * 0.82, y));
+    let endX = startX + length;
+    let endY = startY;
+
+    if (feature === "hill") {
+      const rise = randomBetween(25, 48);
+      point(startX + length * 0.35, clampY(startY - rise));
+      point(startX + length * 0.68, clampY(startY - rise * 0.42));
+    } else if (feature === "climb") {
+      endY = clampY(startY - randomBetween(32, 68));
+      point(startX + length * 0.5, (startY + endY) * 0.5);
+    } else if (feature === "descent") {
+      endY = clampY(startY + randomBetween(32, 68));
+      point(startX + length * 0.5, (startY + endY) * 0.5);
+    } else if (feature === "ramp" || feature === "gap") {
+      const runUp = feature === "ramp" ? randomBetween(190, 245) : randomBetween(170, 230);
+      const takeoffY = clampY(startY - randomBetween(22, feature === "ramp" ? 38 : 32));
+      const takeoffX = startX + runUp;
+      point(startX + runUp * 0.58, startY + (takeoffY - startY) * 0.35);
+      point(takeoffX, takeoffY, { ramp: true, feature });
+      const gapLength = feature === "ramp"
+        ? randomBetween(55, 90)
+        : randomBetween(135, 205 + difficulty * 25);
+      endX = takeoffX + gapLength;
+      endY = clampY(takeoffY + randomBetween(5, 28));
+      terrain.push({ x: endX, y: endY, gap: true });
+      point(endX, endY);
     }
-    y = Math.max(height * 0.4, Math.min(height * 0.84, y));
-    const ramp = !gap && Math.random() < 0.2;
-    const nextX = lastSegmentX + (gap ? randomBetween(100, 190 + difficulty * 55) : length);
-    terrain.push({ x: lastSegmentX, y: currentGroundY, gap: false });
-    if (gap) {
-      terrain.push({ x: nextX, y, gap: true });
-    } else {
-      const middleX = lastSegmentX + length * randomBetween(0.35, 0.65);
-      let middleY = currentGroundY + (y - currentGroundY) * 0.53;
-      if (ramp) middleY -= randomBetween(25, 55);
-      terrain.push({ x: middleX, y: middleY, gap: false, ramp });
-      terrain.push({ x: nextX, y, gap: false });
-      if (Math.random() < 0.34) {
-        const coinX = lastSegmentX + length * randomBetween(0.25, 0.8);
-        particles.push({ x: coinX, y: Math.min(currentGroundY, y) - randomBetween(48, 90), coin: true, phase: Math.random() * 6.28, collected: false });
-      }
+
+    if (feature !== "ramp" && feature !== "gap") point(endX, endY);
+    currentGroundY = endY;
+    lastSegmentX = endX;
+
+    if (feature !== "gap" && Math.random() < 0.42) {
+      const coinX = startX + (endX - startX) * randomBetween(0.3, 0.78);
+      const coinGround = startY + (endY - startY) * ((coinX - startX) / Math.max(1, endX - startX));
+      particles.push({ x: coinX, y: Math.min(startY, coinGround) - randomBetween(45, 80), coin: true, phase: Math.random() * 6.28, collected: false });
     }
-    currentGroundY = y;
-    lastSegmentX = nextX;
   }
 
   function groundAt(x) {
@@ -158,7 +187,11 @@
       const b = terrain[i + 1];
       if (x >= a.x && x <= b.x && !b.gap) {
         const ratio = (x - a.x) / Math.max(1, b.x - a.x);
-        return { y: a.y + (b.y - a.y) * ratio, slope: Math.atan2(b.y - a.y, b.x - a.x) };
+        return {
+          y: a.y + (b.y - a.y) * ratio,
+          slope: Math.atan2(b.y - a.y, b.x - a.x),
+          ramp: Boolean(a.ramp || b.ramp),
+        };
       }
     }
     return null;
@@ -281,13 +314,13 @@
     if (mode !== "playing" || !rider) return;
     const step = Math.min(dt, 0.04);
     const oldGrounded = rider.grounded;
-    rider.vx += (rider.grounded ? 12 : 4) * step;
-    rider.vx = Math.min(460, rider.vx);
+    rider.vx += (rider.grounded ? 7 : 3) * step;
+    rider.vx = Math.min(330, rider.vx);
     rider.x += rider.vx * step;
-    rider.vy += 920 * step;
+    rider.vy += 760 * step;
     rider.y += rider.vy * step;
-    if (keys.held && !rider.grounded) rider.angularVelocity -= 4.3 * step;
-    else if (!rider.grounded) rider.angularVelocity += -rider.angularVelocity * 0.72 * step;
+    if (keys.held && !rider.grounded) rider.angularVelocity -= 9.5 * step;
+    else if (!rider.grounded) rider.angularVelocity += -rider.angularVelocity * 2 * step;
     rider.angularVelocity = Math.max(-7.8, Math.min(7.8, rider.angularVelocity));
     const previousAngle = rider.angle;
     rider.angle += rider.angularVelocity * step;
@@ -306,12 +339,14 @@
     let penetration = 0;
     let contacts = 0;
     let contactSlope = 0;
+    let contactRamp = false;
     for (const wheel of wheels) {
       const ground = groundAt(wheel.x);
       if (ground && wheel.y + wheelRadius > ground.y) {
         penetration = Math.max(penetration, wheel.y + wheelRadius - ground.y);
         contacts += 1;
         contactSlope += ground.slope;
+        contactRamp ||= ground.ramp;
       }
     }
     if (penetration > 0 && rider.vy >= 0) {
@@ -330,6 +365,8 @@
         rider.grounded = true;
         rider.vy = 0;
         rider.angle = contactSlope / Math.max(1, contacts);
+        rider.lastGroundSlope = contactSlope / Math.max(1, contacts);
+        rider.lastGroundRamp = false;
         const flips = Math.floor(Math.abs(rider.rotationTotal) / (Math.PI * 2));
         const perfect = Math.abs(landingAngle) < 0.14 && Math.abs(rider.angularVelocity) < 1.5;
         if (flips) score += flips * 250;
@@ -347,6 +384,8 @@
         rider.grounded = true;
         rider.vy = 0;
         rider.angle += (contactSlope / Math.max(1, contacts) - rider.angle) * 0.22;
+        rider.lastGroundSlope = contactSlope / Math.max(1, contacts);
+        rider.lastGroundRamp = contactRamp;
         rider.angularVelocity *= 0.7;
       }
     } else {
@@ -354,6 +393,9 @@
       if (oldGrounded) {
         rider.airTime = 0;
         rider.rotationTotal = 0;
+        if (rider.lastGroundRamp) rider.vy = Math.min(rider.vy, -460);
+        else if (rider.lastGroundSlope < -0.52) rider.vy = Math.min(rider.vy, -260);
+        rider.lastGroundRamp = false;
         playTone(320, 0.1, "triangle", 0.035);
       }
     }
@@ -366,10 +408,10 @@
     score = Math.max(score, Math.floor((rider.x - distanceAtStart) / 5));
     const nextTerrainX = cameraX + width + 1200;
     while (lastSegmentX < nextTerrainX) addTerrainSegment();
-    terrain = terrain.filter((point) => point.x > cameraX - 240);
+    const terrainCutoff = cameraX - 400;
+    while (terrain.length > 2 && terrain[1].x < terrainCutoff) terrain.shift();
     collectCoins();
     animateParticles(step);
-    jumpSoundCooldown -= step;
     if (audio?.engine) audio.engine.osc.frequency.setTargetAtTime(45 + rider.vx * 0.055, audio.currentTime, 0.12);
     if (Math.floor(frameTime / 0.15) !== Math.floor((frameTime - step) / 0.15)) updateHud();
   }
@@ -509,10 +551,36 @@
     for (let i = 0; i < terrain.length - 1; i += 1) {
       const a = terrain[i];
       const b = terrain[i + 1];
-      if (b.gap) continue;
       const ax = a.x - cameraX;
       const bx = b.x - cameraX;
       if (bx < -20 || ax > width + 20) continue;
+      if (b.gap) {
+        ctx.save();
+        ctx.shadowColor = "#f65bdb";
+        ctx.shadowBlur = 9;
+        ctx.strokeStyle = "#f65bdb";
+        ctx.fillStyle = "#f65bdb";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ax, a.y);
+        ctx.lineTo(ax, a.y + 13);
+        ctx.moveTo(bx, b.y);
+        ctx.lineTo(bx, b.y + 13);
+        ctx.stroke();
+        ctx.setLineDash([5, 7]);
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(ax + 5, a.y - 7);
+        ctx.lineTo(bx - 5, b.y - 7);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+        ctx.font = "9px 'Courier New', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("SPRUNG", (ax + bx) / 2, Math.min(a.y, b.y) - 18);
+        ctx.restore();
+        continue;
+      }
       ctx.beginPath();
       ctx.moveTo(ax, a.y);
       ctx.lineTo(bx, b.y);
@@ -765,7 +833,7 @@
       }
       rider.angularVelocity -= 0.7;
     } else if (!rider?.grounded) {
-      rider.angularVelocity += 1.1;
+      rider.angularVelocity = Math.max(1, Math.abs(rider.angularVelocity) * 0.25);
     }
   }
 
