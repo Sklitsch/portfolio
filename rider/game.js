@@ -6,12 +6,12 @@
   const RAMP_LAUNCH_SPEED = 450;
   const SAFE_FLIGHT_TIME = (RAMP_LAUNCH_SPEED + Math.sqrt(RAMP_LAUNCH_SPEED ** 2 + 2 * GRAVITY * 28)) / GRAVITY;
   const bikes = [
-    { name: "VECTOR", color: "#54f5e8", price: 0, style: "01 / STARTER", shape: "street" },
-    { name: "PULSE", color: "#f65bdb", price: 50, style: "02 / AFTERGLOW", shape: "sport" },
-    { name: "NOVA", color: "#aa85ff", price: 100, style: "03 / NIGHTSHIFT", shape: "tron" },
-    { name: "SOLAR", color: "#ffd66e", price: 200, style: "04 / SUNRUNNER", shape: "chopper" },
-    { name: "TITAN", color: "#79ff86", price: 350, style: "05 / OVERDRIVE", shape: "buggy" },
-    { name: "PHANTOM", color: "#ff8068", price: 500, style: "06 / AFTERBURN", shape: "racer" },
+    { name: "VECTOR", color: "#d3a85e", price: 0, style: "01 / STARTER", shape: "street" },
+    { name: "PULSE", color: "#c96e4b", price: 50, style: "02 / AFTERGLOW", shape: "sport" },
+    { name: "NOVA", color: "#9189a8", price: 100, style: "03 / NIGHTSHIFT", shape: "tron" },
+    { name: "SOLAR", color: "#e1c47a", price: 200, style: "04 / SUNRUNNER", shape: "chopper" },
+    { name: "TITAN", color: "#86aa92", price: 350, style: "05 / OVERDRIVE", shape: "buggy" },
+    { name: "PHANTOM", color: "#bd7869", price: 500, style: "06 / AFTERBURN", shape: "racer" },
   ];
   const featureCycle = ["straight", "hill", "climb", "descent", "ramp", "gap", "platform", "hill", "straight", "gap", "ramp", "descent"];
   const $ = (selector) => document.querySelector(selector);
@@ -418,7 +418,7 @@
         rider.creditedFlips = completedFlips;
         bonusScore += earned;
         const flipLabel = earned === 1 ? "FLIP!" : earned === 2 ? "DOUBLE FLIP!" : `MULTI FLIP! ×${earned}`;
-        showPopup(flipLabel, rider.x, rider.y - 40, "#f65bdb");
+        showPopup(flipLabel, rider.x, rider.y - 40, "#c96e4b");
         playTone(690 + earned * 90, 0.16, "sine", 0.07);
         score = Math.floor(Math.max(0, rider.x - distanceAtStart) / 250) + bonusScore;
       }
@@ -479,7 +479,7 @@
           bonusScore += 2;
           rider.vx = Math.min(430, rider.vx + 90);
           boostTimer = 0.7;
-          showPopup("PERFECT!", rider.x, rider.y - 65, "#54f5e8");
+          showPopup("PERFECT!", rider.x, rider.y - 65, "#d3a85e");
           burstParticles(rider.x, rider.y, bikes[profile.selected].color, 12);
           playTone(880, 0.12, "sine", 0.07);
         } else {
@@ -584,7 +584,7 @@
 
   function crashAt(x, y) {
     if (mode !== "playing") return;
-    burstParticles(x, y, "#ff5abf", 34);
+    burstParticles(x, y, "#c96e4b", 34);
     finishGame();
   }
 
@@ -612,7 +612,7 @@
       if (Math.hypot(coin.x - rider.x, coin.y - rider.y) < 39) {
         coin.collected = true;
         runCoins += 1;
-        burstParticles(coin.x, coin.y, "#ffe487", 7);
+        burstParticles(coin.x, coin.y, "#f2d98c", 7);
         playTone(1040, 0.08, "sine", 0.055);
         updateHud();
       }
@@ -661,18 +661,18 @@
 
   function drawBackground(time) {
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, "#050510");
-    gradient.addColorStop(0.62, "#0d1020");
-    gradient.addColorStop(1, "#050510");
+    gradient.addColorStop(0, "#121c24");
+    gradient.addColorStop(0.62, "#263641");
+    gradient.addColorStop(1, "#121c24");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
     const glow = ctx.createRadialGradient(width * 0.73, height * 0.35, 0, width * 0.73, height * 0.35, width * 0.45);
-    glow.addColorStop(0, "#23224855");
-    glow.addColorStop(1, "#0b0d1800");
+    glow.addColorStop(0, "#b7884930");
+    glow.addColorStop(1, "#121c2400");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
     ctx.save();
-    ctx.strokeStyle = "#7982b00c";
+    ctx.strokeStyle = "#d9c89b18";
     ctx.lineWidth = 1;
     const horizon = height * 0.57;
     const parallaxX = (cameraX * 0.035) % 18;
@@ -693,10 +693,10 @@
       const x = (i * 197 + 37) % width;
       const y = (i * 83 + 25) % Math.floor(height * 0.57);
       const shimmer = 0.2 + (Math.sin(time * 0.001 + i) + 1) * 0.25;
-      ctx.fillStyle = `rgba(150, 178, 255, ${shimmer})`;
+      ctx.fillStyle = `rgba(233, 211, 159, ${shimmer * 0.65})`;
       ctx.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
     }
-    ctx.fillStyle = "#080a14";
+    ctx.fillStyle = "#17232a";
     ctx.beginPath();
     ctx.moveTo(0, height * 0.55);
     for (let x = 0; x <= width + 20; x += 50) {
@@ -707,7 +707,7 @@
     ctx.lineTo(0, height * 0.69);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = "#45426c66";
+    ctx.strokeStyle = "#887d6955";
     ctx.lineWidth = 1;
     ctx.stroke();
   }
@@ -716,16 +716,16 @@
     if (!terrain.length) {
       const y = height * 0.72;
       ctx.save();
-      ctx.shadowColor = "#54f5e8";
-      ctx.shadowBlur = 18;
-      ctx.strokeStyle = "#54f5e8";
+      ctx.shadowColor = "#d3a85e";
+      ctx.shadowBlur = 4;
+      ctx.strokeStyle = "#d3a85e";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(width * 0.33, y);
       ctx.stroke();
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = "#f65bdb";
+      ctx.strokeStyle = "#c96e4b";
       ctx.beginPath();
       ctx.moveTo(width * 0.78, y);
       ctx.lineTo(width, y);
@@ -743,10 +743,10 @@
       if (bx < -20 || ax > width + 20) continue;
       if (b.gap) {
         ctx.save();
-        ctx.shadowColor = "#f65bdb";
-        ctx.shadowBlur = 9;
-        ctx.strokeStyle = "#f65bdb";
-        ctx.fillStyle = "#f65bdb";
+        ctx.shadowColor = "#c96e4b";
+        ctx.shadowBlur = 3;
+        ctx.strokeStyle = "#c96e4b";
+        ctx.fillStyle = "#c96e4b";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(ax, a.y);
@@ -771,24 +771,24 @@
       ctx.beginPath();
       ctx.moveTo(ax, a.y);
       ctx.lineTo(bx, b.y);
-      const palette = ["#54f5e8", "#f65bdb", "#79ff86", "#aa85ff"];
+      const palette = ["#d3a85e", "#c96e4b", "#86aa92", "#9189a8"];
       const trackColor = a.platform || b.platform
-        ? "#79ff86"
+        ? "#86aa92"
         : a.ramp || b.ramp
-          ? "#f65bdb"
+          ? "#c96e4b"
           : palette[Math.floor(score / 25) % palette.length];
       ctx.shadowColor = trackColor;
-      ctx.shadowBlur = 17;
+      ctx.shadowBlur = 4;
       ctx.strokeStyle = trackColor;
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = "#c9fffa";
+      ctx.strokeStyle = "#f2e7c9";
       ctx.lineWidth = 1;
       ctx.stroke();
       const fill = ctx.createLinearGradient(0, a.y, 0, height);
-      fill.addColorStop(0, "#32d7d31a");
-      fill.addColorStop(1, "#090c1800");
+      fill.addColorStop(0, "#d3a85e18");
+      fill.addColorStop(1, "#121c2400");
       ctx.fillStyle = fill;
       ctx.beginPath();
       ctx.moveTo(ax, a.y);
@@ -811,9 +811,9 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.sin(time * 0.002 + coin.phase) * 0.25);
-      ctx.shadowColor = "#ffd66e";
-      ctx.shadowBlur = 14;
-      ctx.strokeStyle = "#ffe487";
+      ctx.shadowColor = "#e1c47a";
+      ctx.shadowBlur = 4;
+      ctx.strokeStyle = "#f2d98c";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, -8);
@@ -833,7 +833,7 @@
       ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
       ctx.fillStyle = particle.color;
       ctx.shadowColor = particle.color;
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = 3;
       ctx.beginPath();
       ctx.arc(particle.x - cameraX, particle.y, 2.2, 0, Math.PI * 2);
       ctx.fill();
@@ -845,7 +845,7 @@
       ctx.globalAlpha = Math.min(1, popup.life * 1.5);
       ctx.fillStyle = popup.color;
       ctx.shadowColor = popup.color;
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 3;
       ctx.font = "bold 15px 'Courier New', monospace";
       ctx.textAlign = "center";
       ctx.fillText(popup.text, popup.x - cameraX, popup.y);
@@ -862,19 +862,19 @@
     target.lineJoin = "round";
     const frame = target.createLinearGradient(-24, -10, 23, 8);
     frame.addColorStop(0, color);
-    frame.addColorStop(1, "#f65bdb");
+    frame.addColorStop(1, "#c96e4b");
     for (const [index, wx] of [-23, 23].entries()) {
       const wheelY = 7 - suspension[index];
       target.save();
       target.shadowColor = color;
-      target.shadowBlur = 17;
+      target.shadowBlur = 4;
       target.strokeStyle = color;
       target.lineWidth = 2;
       target.beginPath();
       target.arc(wx, wheelY, 11, 0, Math.PI * 2);
       target.stroke();
       target.shadowBlur = 0;
-      target.strokeStyle = "#c5d3eb";
+      target.strokeStyle = "#c6c0a9";
       target.lineWidth = 1;
       target.beginPath();
       target.arc(wx, wheelY, 6, 0, Math.PI * 2);
@@ -882,7 +882,7 @@
       target.restore();
     }
     target.shadowColor = color;
-    target.shadowBlur = 12;
+    target.shadowBlur = 3;
     target.strokeStyle = frame;
     target.lineWidth = 3;
     target.beginPath();
@@ -941,7 +941,7 @@
     }
     target.stroke();
     target.shadowBlur = 0;
-    target.fillStyle = "#eaf7ff";
+    target.fillStyle = "#f2e7c9";
     target.beginPath();
     target.moveTo(-7, -13);
     target.quadraticCurveTo(3, -22, 14, -13);
@@ -955,7 +955,7 @@
     target.moveTo(-2, -13);
     target.lineTo(8, -13);
     target.stroke();
-    target.fillStyle = "#b9c9e8";
+    target.fillStyle = "#a9a18b";
     target.beginPath();
     target.arc(0, -19, 4, 0, Math.PI * 2);
     target.fill();
@@ -974,7 +974,7 @@
     drawBike(previewCtx, w / 2, h * 0.64, -0.07, bikes[garageSelection].color, 1.8, bikes[garageSelection]);
     previewCtx.save();
     previewCtx.shadowColor = bikes[garageSelection].color;
-    previewCtx.shadowBlur = 12;
+    previewCtx.shadowBlur = 3;
     previewCtx.strokeStyle = bikes[garageSelection].color;
     previewCtx.globalAlpha = 0.7;
     previewCtx.lineWidth = 2;

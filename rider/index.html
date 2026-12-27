@@ -3,22 +3,22 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#090b14">
-    <meta name="description" content="RIDER — ein neonbeleuchtetes Motorrad-Arcade-Spiel.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='20' fill='%23090b14'/%3E%3Ctext x='9' y='29' fill='%2354f5e8' font-family='Arial' font-size='27' font-weight='bold'%3ER%3C/text%3E%3C/svg%3E">
-    <title>RIDER — Neon Run</title>
+    <meta name="theme-color" content="#121c24">
+    <meta name="description" content="Motorrad Jump — ein retro-inspiriertes Motorrad-Arcade-Spiel.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23121c24'/%3E%3Ctext x='5' y='28' fill='%23f2b84b' font-family='Courier New' font-size='19' font-weight='bold'%3EMJ%3C/text%3E%3C/svg%3E">
+    <title>Motorrad Jump</title>
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
     <main class="game-app">
       <header class="topbar">
-        <a class="wordmark" href="../" aria-label="Zur Portfolio-Startseite">R<span>•</span>RIDER</a>
-        <div class="topbar-meta"><span class="live-dot"></span> NEON RUN <span class="meta-divider">/</span> ENDLESS MODE</div>
+        <a class="wordmark" href="../" aria-label="Zur Portfolio-Startseite">M<span>•</span>JUMP</a>
+        <div class="topbar-meta"><span class="live-dot"></span> MOTORRAD JUMP <span class="meta-divider">/</span> ENDLOS-MODUS</div>
         <button class="icon-button" id="sound-toggle" type="button" aria-label="Sound ausschalten" title="Sound">♫</button>
       </header>
 
-      <section class="game-frame" aria-label="Rider Spiel">
-        <canvas id="game-canvas" aria-label="Spielszene: Motorrad auf einer Neonstrecke"></canvas>
+      <section class="game-frame" aria-label="Motorrad Jump Spiel">
+        <canvas id="game-canvas" aria-label="Spielszene: Motorrad auf einer Retro-Rennstrecke"></canvas>
         <div class="scanlines" aria-hidden="true"></div>
         <div class="hud" id="game-hud" hidden>
           <button class="icon-button pause-button" id="pause-button" type="button" aria-label="Spiel pausieren">Ⅱ</button>
@@ -28,15 +28,15 @@
         </div>
         <div class="screen" id="home-screen">
           <div class="hero-copy">
-            <p class="kicker"><span class="kicker-line"></span> ONE MORE RUN</p>
-            <h1>RIDER<span class="title-period">.</span></h1>
-            <p class="hero-subtitle">HALTE DICH IN DER LUFT.</p>
+            <p class="kicker"><span class="kicker-line"></span> BEREIT FÜR DIE NÄCHSTE RUNDE</p>
+            <h1>Motorrad<br>Jump<span class="title-period">!</span></h1>
+            <p class="hero-subtitle">ARCADE-SPRÜNGE IM RETRO-STIL.</p>
             <p class="hero-description">Dreh dich. Land sauber. Fahr weiter.<br>Wie weit schaffst du es?</p>
             <button class="primary-button" id="play-button" type="button"><span>▶</span> SPIELEN <i>↗</i></button>
             <div class="best-line">PERSÖNLICHER REKORD <strong id="home-best">000000</strong></div>
             <div class="best-line diamond-balance">DIAMANTEN <strong id="home-coins">0</strong></div>
           </div>
-          <div class="home-tip"><span class="keycap">SPACE</span><span>HALTEN = GAS / IN DER LUFT BACKFLIP</span></div>
+          <div class="home-tip"><span class="keycap">HALTEN</span><span>MAUS ODER TOUCH · GAS / BACKFLIP</span></div>
           <button class="menu-link garage-link" id="garage-button" type="button"><span class="menu-icon">⌘</span> GARAGE <span class="menu-arrow">↗</span></button>
           <div class="home-decor decor-a"></div><div class="home-decor decor-b"></div>
           <div class="screen-index">01 <span>/</span> 04</div>
@@ -53,7 +53,7 @@
 
         <div class="screen modal-screen" id="over-screen" hidden>
           <div class="modal-card">
-            <p class="kicker">RUN BEENDET</p><h2>WIPEOUT<span class="title-period">.</span></h2>
+            <p class="kicker">RUN BEENDET</p><h2>CRASH<span class="title-period">!</span></h2>
             <p class="record-message" id="record-message" hidden>NEUER HIGH-SCORE!</p>
             <div class="result-grid"><div><span>PUNKTE</span><strong id="final-score">0</strong></div><div><span>BEST</span><strong id="final-best">0</strong></div><div><span>◇ DIAMANTEN</span><strong id="final-coins">0</strong></div></div>
             <button class="primary-button" id="retry-button" type="button"><span>↻</span> NOCHMAL <i>↗</i></button>
@@ -74,17 +74,17 @@
 
         <div class="screen modal-screen" id="settings-screen" hidden>
           <div class="modal-card">
-            <div class="garage-heading"><div><p class="kicker">PREFERENCES</p><h2>SETTINGS<span class="title-period">.</span></h2></div><button class="close-button" id="settings-close" type="button" aria-label="Einstellungen schließen">×</button></div>
+            <div class="garage-heading"><div><p class="kicker">SPIELOPTIONEN</p><h2>EINSTELLUNGEN<span class="title-period">.</span></h2></div><button class="close-button" id="settings-close" type="button" aria-label="Einstellungen schließen">×</button></div>
             <label class="setting-row"><span><strong>Soundeffekte</strong><small>Motor, Sprung &amp; Landung</small></span><input id="settings-sound" type="checkbox"><span class="switch"></span></label>
             <label class="setting-row"><span><strong>Bildschirm-Effekte</strong><small>Leuchtspuren &amp; Partikel</small></span><input id="settings-effects" type="checkbox" checked><span class="switch"></span></label>
-            <p class="settings-hint">Steuerung: Leertaste, Maustaste oder Touch halten.</p>
+            <p class="settings-hint">Steuerung: Maus oder Touch gedrückt halten. Leertaste geht auch.</p>
           </div>
         </div>
 
         <button class="menu-link settings-link" id="settings-button" type="button"><span class="menu-icon">⚙</span> SETTINGS <span class="menu-arrow">↗</span></button>
-        <div class="game-hint" id="game-hint" hidden><span class="keycap">SPACE</span> GAS AM BODEN · BACKFLIP IN DER LUFT <span class="hint-divider">·</span> LOSLASSEN = STABIL</div>
+        <div class="game-hint" id="game-hint" hidden><span class="keycap">HALTEN</span> GAS AM BODEN · BACKFLIP IN DER LUFT <span class="hint-divider">·</span> LOSLASSEN = STABIL</div>
       </section>
-      <footer class="footer"><span>© RIDER / NEON DIVISION</span><span>BUILT FOR THE LONG WAY <b>↗</b></span></footer>
+      <footer class="footer"><span>© MOTORRAD JUMP / ARCADE EDITION</span><span>VOLL GAS, VOLLE FEDERUNG <b>↗</b></span></footer>
     </main>
     <script src="game.js"></script>
   </body>
