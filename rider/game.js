@@ -2,13 +2,18 @@
   "use strict";
 
   const STORE_KEY = "rider-neon-run-v1";
+  const GRAVITY = 760;
+  const RAMP_LAUNCH_SPEED = 450;
+  const SAFE_FLIGHT_TIME = (RAMP_LAUNCH_SPEED + Math.sqrt(RAMP_LAUNCH_SPEED ** 2 + 2 * GRAVITY * 28)) / GRAVITY;
   const bikes = [
-    { name: "VECTOR", color: "#54f5e8", price: 0, style: "01 / STARTER" },
-    { name: "PULSE", color: "#f65bdb", price: 80, style: "02 / AFTERGLOW" },
-    { name: "NOVA", color: "#aa85ff", price: 180, style: "03 / NIGHTSHIFT" },
-    { name: "SOLAR", color: "#ffd66e", price: 350, style: "04 / SUNRUNNER" },
+    { name: "VECTOR", color: "#54f5e8", price: 0, style: "01 / STARTER", shape: "street" },
+    { name: "PULSE", color: "#f65bdb", price: 50, style: "02 / AFTERGLOW", shape: "sport" },
+    { name: "NOVA", color: "#aa85ff", price: 100, style: "03 / NIGHTSHIFT", shape: "tron" },
+    { name: "SOLAR", color: "#ffd66e", price: 200, style: "04 / SUNRUNNER", shape: "chopper" },
+    { name: "TITAN", color: "#79ff86", price: 350, style: "05 / OVERDRIVE", shape: "buggy" },
+    { name: "PHANTOM", color: "#ff8068", price: 500, style: "06 / AFTERBURN", shape: "racer" },
   ];
-  const featureCycle = ["straight", "hill", "climb", "descent", "ramp", "gap", "hill", "straight", "gap", "ramp", "descent"];
+  const featureCycle = ["straight", "hill", "climb", "descent", "ramp", "gap", "platform", "hill", "straight", "gap", "ramp", "descent"];
   const $ = (selector) => document.querySelector(selector);
   const canvas = $("#game-canvas");
   const ctx = canvas.getContext("2d");
@@ -23,17 +28,20 @@
   };
   const newProfile = () => ({ best: 0, coins: 0, unlocked: [0], selected: 0, sound: true, effects: true });
   let profile = loadProfile();
+  let garageSelection = profile.selected;
   let width = 0;
   let height = 0;
   let mode = "home";
-  let frameTime = 0;
   let lastTime = 0;
   let audio = null;
   let terrain = [];
   let particles = [];
   let rider;
   let cameraX = 0;
+  let cameraZoom = 1;
+  let targetCameraX = 0;
   let score = 0;
+  let bonusScore = 0;
   let runCoins = 0;
   let distanceAtStart = 0;
   let lastSegmentX = 0;
@@ -41,6 +49,10 @@
   let segmentIndex = 0;
   let featureOffset = 0;
   let settingsReturnScreen = "home";
+  let highestTrackY = 0;
+  let boostTimer = 0;
+  let trailTimer = 0;
+  let popups = [];
 
   function loadProfile() {
     try {
@@ -104,49 +116,61 @@
   function resetRun() {
     terrain = [];
     particles = [];
+    popups = [];
     cameraX = 0;
+    targetCameraX = 0;
+    cameraZoom = 1;
     score = 0;
+    bonusScore = 0;
     runCoins = 0;
     distanceAtStart = 0;
+    boostTimer = 0;
+    trailTimer = 0;
     const baseY = height * 0.72;
     rider = {
       x: 120,
-      y: baseY - 13,
-      vx: 220,
+      y: baseY - 18,
+      vx: 0,
       vy: 0,
       angle: 0,
       angularVelocity: 0,
       grounded: true,
       airTime: 0,
       rotationTotal: 0,
+      creditedFlips: 0,
+      suspension: [0, 0],
       lastGroundSlope: 0,
       lastGroundRamp: false,
     };
+    distanceAtStart = rider.x;
     terrain.push({ x: -220, y: baseY, gap: false });
     terrain.push({ x: 1100, y: baseY, gap: false });
     lastSegmentX = 1100;
     currentGroundY = baseY;
+    highestTrackY = baseY;
     segmentIndex = 0;
     featureOffset = Math.floor(Math.random() * featureCycle.length);
-    while (lastSegmentX < width + 1800) addTerrainSegment();
+    while (segmentIndex < 4) addTerrainSegment();
   }
 
   function addTerrainSegment() {
     const difficulty = Math.min(1, Math.max(0, score / 14000));
-    const feature = segmentIndex < 4
+    let feature = segmentIndex < 4
       ? ["straight", "hill", "straight", "climb"][segmentIndex]
       : featureCycle[(segmentIndex - 4 + featureOffset) % featureCycle.length];
+    if (["gap", "ramp", "platform"].includes(feature) && rider.vx < 175) feature = "hill";
     segmentIndex += 1;
     const startX = lastSegmentX;
     const startY = currentGroundY;
-    const length = feature === "hill" ? randomBetween(360, 480) : randomBetween(260, 390);
+    const length = feature === "hill" ? randomBetween(420, 560) : randomBetween(320, 450);
     const point = (x, y, extra = {}) => terrain.push({ x, y, gap: false, ...extra });
     const clampY = (y) => Math.max(height * 0.42, Math.min(height * 0.82, y));
     let endX = startX + length;
     let endY = startY;
+    let gapCollectible = null;
 
     if (feature === "hill") {
-      const rise = randomBetween(25, 48);
+      const rise = randomBetween(22, 42);
       point(startX + length * 0.35, clampY(startY - rise));
       point(startX + length * 0.68, clampY(startY - rise * 0.42));
     } else if (feature === "climb") {
@@ -155,26 +179,41 @@
     } else if (feature === "descent") {
       endY = clampY(startY + randomBetween(32, 68));
       point(startX + length * 0.5, (startY + endY) * 0.5);
-    } else if (feature === "ramp" || feature === "gap") {
-      const runUp = feature === "ramp" ? randomBetween(190, 245) : randomBetween(170, 230);
+    } else if (feature === "ramp" || feature === "gap" || feature === "platform") {
+      const runUp = feature === "ramp" ? randomBetween(220, 280) : randomBetween(210, 260);
       const takeoffY = clampY(startY - randomBetween(22, feature === "ramp" ? 38 : 32));
       const takeoffX = startX + runUp;
       point(startX + runUp * 0.58, startY + (takeoffY - startY) * 0.35);
       point(takeoffX, takeoffY, { ramp: true, feature });
+      const launchSpeed = Math.max(175, rider.vx);
+      const safeGapLength = Math.max(42, launchSpeed * SAFE_FLIGHT_TIME - 58);
       const gapLength = feature === "ramp"
-        ? randomBetween(55, 90)
-        : randomBetween(135, 205 + difficulty * 25);
+        ? Math.min(randomBetween(55, 90), safeGapLength * 0.58)
+        : Math.min(randomBetween(105, 160 + difficulty * 20), safeGapLength * 0.72);
       endX = takeoffX + gapLength;
       endY = clampY(takeoffY + randomBetween(5, 28));
+      if (feature === "gap" || feature === "platform") {
+        gapCollectible = {
+          x: takeoffX + gapLength * 0.5,
+          y: Math.min(takeoffY, endY) - randomBetween(55, 90),
+        };
+      }
       terrain.push({ x: endX, y: endY, gap: true });
-      point(endX, endY);
+      point(endX, endY, { platform: feature === "platform" });
+      if (feature === "platform") {
+        endX += randomBetween(95, 140);
+        point(endX, endY, { platform: true });
+      }
     }
 
     if (feature !== "ramp" && feature !== "gap") point(endX, endY);
     currentGroundY = endY;
     lastSegmentX = endX;
+    highestTrackY = Math.max(highestTrackY, startY, endY);
 
-    if (feature !== "gap" && Math.random() < 0.42) {
+    if (gapCollectible) {
+      particles.push({ ...gapCollectible, coin: true, phase: Math.random() * 6.28, collected: false });
+    } else if (Math.random() < 0.42) {
       const coinX = startX + (endX - startX) * randomBetween(0.3, 0.78);
       const coinGround = startY + (endY - startY) * ((coinX - startX) / Math.max(1, endX - startX));
       particles.push({ x: coinX, y: Math.min(startY, coinGround) - randomBetween(45, 80), coin: true, phase: Math.random() * 6.28, collected: false });
@@ -199,6 +238,8 @@
 
   function startGame() {
     ensureAudio();
+    inputs.clear();
+    keys.held = false;
     resetRun();
     mode = "playing";
     showScreen(null);
@@ -215,6 +256,8 @@
 
   function pauseGame() {
     if (mode !== "playing") return;
+    inputs.clear();
+    setHeld(false);
     mode = "paused";
     showScreen("pause");
     $("#game-hud").hidden = true;
@@ -236,7 +279,9 @@
     if (mode !== "playing") return;
     mode = "over";
     setSound(false);
+    score = Math.floor(Math.max(0, rider.x - distanceAtStart) / 250) + bonusScore;
     profile.coins += runCoins;
+    const newRecord = score > profile.best;
     profile.best = Math.max(profile.best, score);
     saveProfile();
     $("#game-hud").hidden = true;
@@ -245,6 +290,7 @@
     $("#final-score").textContent = formatScore(score);
     $("#final-best").textContent = formatScore(profile.best);
     $("#final-coins").textContent = String(runCoins);
+    $("#record-message").hidden = !newRecord;
     showScreen("over");
     refreshBest();
     playTone(110, 0.28, "sawtooth", 0.13);
@@ -263,6 +309,7 @@
 
   function refreshBest() {
     $("#home-best").textContent = formatScore(profile.best);
+    $("#home-coins").textContent = String(profile.coins);
   }
 
   function beginAudio() {
@@ -311,109 +358,246 @@
   }
 
   function update(dt) {
-    if (mode !== "playing" || !rider) return;
-    const step = Math.min(dt, 0.04);
-    const oldGrounded = rider.grounded;
-    rider.vx += (rider.grounded ? 7 : 3) * step;
-    rider.vx = Math.min(330, rider.vx);
-    rider.x += rider.vx * step;
-    rider.vy += 760 * step;
-    rider.y += rider.vy * step;
-    if (keys.held && !rider.grounded) rider.angularVelocity -= 9.5 * step;
-    else if (!rider.grounded) rider.angularVelocity += -rider.angularVelocity * 2 * step;
-    rider.angularVelocity = Math.max(-7.8, Math.min(7.8, rider.angularVelocity));
-    const previousAngle = rider.angle;
-    rider.angle += rider.angularVelocity * step;
-    if (!rider.grounded) {
-      rider.airTime += step;
-      rider.rotationTotal += rider.angle - previousAngle;
+    if (!rider) return;
+    if (mode !== "playing") {
+      if (mode === "over") {
+        animateParticles(Math.min(dt, 0.05));
+        animatePopups(Math.min(dt, 0.05));
+      }
+      return;
     }
-    const c = Math.cos(rider.angle);
-    const s = Math.sin(rider.angle);
-    const wheelRadius = 13;
-    const wheelBase = 44;
+    const frameStep = Math.min(dt, 0.05);
+    const substeps = Math.max(8, Math.ceil(frameStep * 480));
+    const step = frameStep / substeps;
+    for (let i = 0; i < substeps && mode === "playing"; i += 1) {
+      simulatePhysicsStep(step);
+    }
+    if (mode !== "playing") return;
+    targetCameraX = Math.max(0, rider.x - width * (0.34 + (cameraZoom < 0.92 ? 0.04 : 0)));
+    cameraX += (targetCameraX - cameraX) * Math.min(1, frameStep * 5);
+    const zoomTarget = rider.vx > 300 || rider.airTime > 0.35 ? 0.88 : 1;
+    cameraZoom += (zoomTarget - cameraZoom) * Math.min(1, frameStep * 1.8);
+    const travelled = Math.max(0, rider.x - distanceAtStart);
+    const checkpoints = Math.floor(travelled / 250);
+    score = checkpoints + bonusScore;
+    const nextTerrainX = cameraX + width / cameraZoom + 1000;
+    while (lastSegmentX < nextTerrainX) addTerrainSegment();
+    const terrainCutoff = cameraX - 500;
+    while (terrain.length > 2 && terrain[1].x < terrainCutoff) terrain.shift();
+    collectCoins();
+    animateParticles(frameStep);
+    animatePopups(frameStep);
+    if (audio?.engine) audio.engine.osc.frequency.setTargetAtTime(42 + rider.vx * 0.24, audio.currentTime, 0.08);
+    updateHud();
+  }
+
+  function simulatePhysicsStep(dt) {
+    const oldGrounded = rider.grounded;
+    const wheelRadius = 11;
+    const wheelBase = 46;
+    rider.suspension[0] *= Math.exp(-9 * dt);
+    rider.suspension[1] *= Math.exp(-9 * dt);
+    if (rider.grounded) {
+      rider.vx += (keys.held ? 360 : -115) * dt;
+      rider.vx = Math.max(0, Math.min(430, rider.vx));
+      if (boostTimer > 0 && keys.held) rider.vx = Math.min(430, rider.vx + 60 * dt);
+    }
+    ensureGapIsReachable();
+    rider.x += rider.vx * dt;
+    rider.vy += GRAVITY * dt;
+    rider.y += rider.vy * dt;
+    if (keys.held && !rider.grounded) rider.angularVelocity = Math.max(-15, rider.angularVelocity - 22 * dt);
+    else if (!rider.grounded) rider.angularVelocity *= Math.exp(-11 * dt);
+    rider.angle += rider.angularVelocity * dt;
+    if (!rider.grounded) {
+      rider.airTime += dt;
+      rider.rotationTotal += rider.angularVelocity * dt;
+      const completedFlips = Math.floor(Math.max(0, -rider.rotationTotal) / (Math.PI * 2));
+      if (completedFlips > rider.creditedFlips) {
+        const earned = completedFlips - rider.creditedFlips;
+        rider.creditedFlips = completedFlips;
+        bonusScore += earned;
+        const flipLabel = earned === 1 ? "FLIP!" : earned === 2 ? "DOUBLE FLIP!" : `MULTI FLIP! ×${earned}`;
+        showPopup(flipLabel, rider.x, rider.y - 40, "#f65bdb");
+        playTone(690 + earned * 90, 0.16, "sine", 0.07);
+        score = Math.floor(Math.max(0, rider.x - distanceAtStart) / 250) + bonusScore;
+      }
+    }
     const wheels = [
-      { x: rider.x - c * wheelBase / 2, y: rider.y - s * wheelBase / 2 },
-      { x: rider.x + c * wheelBase / 2, y: rider.y + s * wheelBase / 2 },
+      worldPoint(rider, -wheelBase / 2, 7 - rider.suspension[0]),
+      worldPoint(rider, wheelBase / 2, 7 - rider.suspension[1]),
     ];
-    let penetration = 0;
-    let contacts = 0;
-    let contactSlope = 0;
+    if (chassisCollides()) {
+      crashAt(rider.x, rider.y);
+      return;
+    }
+    let contacts = [];
     let contactRamp = false;
-    for (const wheel of wheels) {
+    for (let index = 0; index < wheels.length; index += 1) {
+      const wheel = wheels[index];
       const ground = groundAt(wheel.x);
-      if (ground && wheel.y + wheelRadius > ground.y) {
-        penetration = Math.max(penetration, wheel.y + wheelRadius - ground.y);
-        contacts += 1;
-        contactSlope += ground.slope;
+      if (ground) {
+        const normalScale = Math.max(0.5, Math.cos(ground.slope));
+        const penetration = wheelRadius - (ground.y - wheel.y) * normalScale;
+        if (penetration < 0) continue;
+        contacts.push({
+          ground,
+          penetration,
+          normalScale,
+          index,
+          compressionAtContact: rider.suspension[index],
+        });
         contactRamp ||= ground.ramp;
       }
     }
-    if (penetration > 0 && rider.vy >= 0) {
-      rider.y -= penetration;
-      if (!oldGrounded && rider.airTime > 0.08) {
-        const landingAngle = normalizeAngle(rider.angle - contactSlope / Math.max(1, contacts));
-        const safeAngle = Math.abs(landingAngle) < 0.48;
-        const safeSpeed = rider.vy < 490;
-        const safeSpin = Math.abs(rider.angularVelocity) < 4.5;
+    if (contacts.length && rider.vy >= 0) {
+      const trackSlope = contacts.reduce((sum, contact) => sum + contact.ground.slope, 0) / contacts.length;
+      const isLanding = !oldGrounded && rider.airTime > 0.035;
+      if (isLanding) {
+        const landingAngle = normalizeAngle(rider.angle - trackSlope);
+        const normalImpactSpeed = Math.max(0, -rider.vx * Math.sin(trackSlope) + rider.vy * Math.cos(trackSlope));
+        const safeAngle = Math.abs(landingAngle) <= 35 * Math.PI / 180;
+        const safeSpeed = normalImpactSpeed < 570;
+        const safeSpin = Math.abs(rider.angularVelocity) < 5;
         if (!safeAngle || !safeSpeed || !safeSpin) {
-          rider.grounded = false;
-          crashParticles(rider.x, rider.y);
-          finishGame();
+          crashAt(rider.x, rider.y);
           return;
+        }
+        const compression = Math.min(5, normalImpactSpeed * 0.008);
+        for (const contact of contacts) {
+          rider.suspension[contact.index] = Math.max(rider.suspension[contact.index], compression);
         }
         rider.grounded = true;
         rider.vy = 0;
-        rider.angle = contactSlope / Math.max(1, contacts);
-        rider.lastGroundSlope = contactSlope / Math.max(1, contacts);
+        rider.angle = trackSlope;
+        rider.lastGroundSlope = trackSlope;
         rider.lastGroundRamp = false;
-        const flips = Math.floor(Math.abs(rider.rotationTotal) / (Math.PI * 2));
-        const perfect = Math.abs(landingAngle) < 0.14 && Math.abs(rider.angularVelocity) < 1.5;
-        if (flips) score += flips * 250;
+        const perfect = rider.airTime >= 0.3
+          && Math.abs(landingAngle) < 0.065
+          && Math.abs(rider.angularVelocity) < 1.1;
         if (perfect) {
-          score += 100;
+          bonusScore += 2;
+          rider.vx = Math.min(430, rider.vx + 90);
+          boostTimer = 0.7;
+          showPopup("PERFECT!", rider.x, rider.y - 65, "#54f5e8");
           burstParticles(rider.x, rider.y, bikes[profile.selected].color, 12);
           playTone(880, 0.12, "sine", 0.07);
-        } else playTone(480, 0.09, "triangle", 0.05);
-        if (flips) playTone(690, 0.13, "sine", 0.07);
-        rider.angularVelocity *= 0.15;
+        } else {
+          rider.vx = Math.max(0, rider.vx - rider.vy * 0.06);
+          playTone(480, 0.09, "triangle", 0.05);
+        }
+        score = Math.floor(Math.max(0, rider.x - distanceAtStart) / 250) + bonusScore;
+        rider.angularVelocity = 0;
         rider.airTime = 0;
         rider.rotationTotal = 0;
-        rider.vx = Math.max(220, rider.vx);
+        rider.creditedFlips = 0;
       } else {
         rider.grounded = true;
-        rider.vy = 0;
-        rider.angle += (contactSlope / Math.max(1, contacts) - rider.angle) * 0.22;
-        rider.lastGroundSlope = contactSlope / Math.max(1, contacts);
+        rider.angle += (trackSlope - rider.angle) * 0.22;
+        rider.lastGroundSlope = trackSlope;
         rider.lastGroundRamp = contactRamp;
         rider.angularVelocity *= 0.7;
+      }
+      const bodyShifts = contacts.map((contact) => {
+        const compressionDelta = rider.suspension[contact.index] - contact.compressionAtContact;
+        return compressionDelta - contact.penetration / contact.normalScale;
+      });
+      rider.y += bodyShifts.reduce((sum, shift) => sum + shift, 0) / bodyShifts.length;
+      if (!isLanding) rider.vy = 0;
+      if (chassisCollides()) {
+        crashAt(rider.x, rider.y);
+        return;
       }
     } else {
       rider.grounded = false;
       if (oldGrounded) {
         rider.airTime = 0;
         rider.rotationTotal = 0;
-        if (rider.lastGroundRamp) rider.vy = Math.min(rider.vy, -460);
-        else if (rider.lastGroundSlope < -0.52) rider.vy = Math.min(rider.vy, -260);
+        rider.creditedFlips = 0;
+        if (rider.lastGroundRamp && rider.vx >= 155) rider.vy = Math.min(rider.vy, -RAMP_LAUNCH_SPEED);
+        else if (rider.lastGroundSlope < -0.52 && rider.vx >= 125) rider.vy = Math.min(rider.vy, -220);
         rider.lastGroundRamp = false;
         playTone(320, 0.1, "triangle", 0.035);
       }
     }
-    if (rider.y > height + 160 || rider.x < cameraX - 100) {
-      crashParticles(rider.x, rider.y);
-      finishGame();
-      return;
+    if (boostTimer > 0) {
+      boostTimer -= dt;
     }
-    cameraX = Math.max(0, rider.x - width * 0.32);
-    score = Math.max(score, Math.floor((rider.x - distanceAtStart) / 5));
-    const nextTerrainX = cameraX + width + 1200;
-    while (lastSegmentX < nextTerrainX) addTerrainSegment();
-    const terrainCutoff = cameraX - 400;
-    while (terrain.length > 2 && terrain[1].x < terrainCutoff) terrain.shift();
-    collectCoins();
-    animateParticles(step);
-    if (audio?.engine) audio.engine.osc.frequency.setTargetAtTime(45 + rider.vx * 0.055, audio.currentTime, 0.12);
-    if (Math.floor(frameTime / 0.15) !== Math.floor((frameTime - step) / 0.15)) updateHud();
+    if (rider.y > Math.max(height + 80, highestTrackY + 150) || rider.x < cameraX - 100) crashAt(rider.x, rider.y);
+    if (rider.grounded && keys.held && profile.effects && trailTimer <= 0) {
+      const rearWheel = worldPoint(rider, -wheelBase / 2, 7 - rider.suspension[0]);
+      burstParticles(rearWheel.x, rearWheel.y, bikes[profile.selected].color, 1);
+      trailTimer = 0.035;
+    }
+    trailTimer -= dt;
+  }
+
+  function ensureGapIsReachable() {
+    const minLaunchSpeedForSafeLanding = 155;
+    for (let i = 0; i < terrain.length - 1; i += 1) {
+      const takeoff = terrain[i];
+      const gap = terrain[i + 1];
+      if (!takeoff.ramp || !gap.gap || rider.x < takeoff.x - 45 || rider.x >= gap.x) continue;
+      const neededSpeed = (gap.x - takeoff.x + 58) / SAFE_FLIGHT_TIME;
+      if (rider.vx < Math.max(minLaunchSpeedForSafeLanding, neededSpeed)) gap.gap = false;
+    }
+  }
+
+  function worldPoint(body, localX, localY) {
+    const cosine = Math.cos(body.angle);
+    const sine = Math.sin(body.angle);
+    return {
+      x: body.x + localX * cosine - localY * sine,
+      y: body.y + localX * sine + localY * cosine,
+    };
+  }
+
+  function chassisCollides() {
+    const hull = [
+      { x: -15, y: -7 },
+      { x: 12, y: -7 },
+      { x: 18, y: -4 },
+      { x: 10, y: -12 },
+      { x: 4, y: -17 },
+      { x: 0, y: -19 },
+      { x: -5, y: -16 },
+    ];
+    for (let i = 0; i < hull.length; i += 1) {
+      const start = hull[i];
+      const end = hull[(i + 1) % hull.length];
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      const samples = Math.max(1, Math.ceil(length / 4));
+      for (let sample = 0; sample <= samples; sample += 1) {
+        const t = sample / samples;
+        const point = worldPoint(rider, start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t);
+        const ground = groundAt(point.x);
+        const normalScale = ground ? Math.max(0.5, Math.cos(ground.slope)) : 1;
+        if (ground && (ground.y - point.y) * normalScale <= 2.5) return true;
+      }
+    }
+    const head = worldPoint(rider, 0, -19);
+    const headGround = groundAt(head.x);
+    const headNormalScale = headGround ? Math.max(0.5, Math.cos(headGround.slope)) : 1;
+    if (headGround && (headGround.y - head.y) * headNormalScale <= 5) return true;
+    return false;
+  }
+
+  function crashAt(x, y) {
+    if (mode !== "playing") return;
+    burstParticles(x, y, "#ff5abf", 34);
+    finishGame();
+  }
+
+  function showPopup(text, x, y, color) {
+    popups.push({ text, x, y, color, life: 0.9 });
+  }
+
+  function animatePopups(dt) {
+    popups = popups.filter((popup) => {
+      popup.life -= dt;
+      popup.y -= dt * 22;
+      return popup.life > 0;
+    });
   }
 
   function normalizeAngle(angle) {
@@ -428,6 +612,7 @@
       if (Math.hypot(coin.x - rider.x, coin.y - rider.y) < 39) {
         coin.collected = true;
         runCoins += 1;
+        burstParticles(coin.x, coin.y, "#ffe487", 7);
         playTone(1040, 0.08, "sine", 0.055);
         updateHud();
       }
@@ -441,10 +626,6 @@
       const speed = randomBetween(35, 160);
       particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: randomBetween(0.25, 0.7), maxLife: 0.7, color });
     }
-  }
-
-  function crashParticles(x, y) {
-    burstParticles(x, y, "#ff5abf", 28);
   }
 
   function animateParticles(dt) {
@@ -462,22 +643,27 @@
     if (!width || !height) return;
     ctx.clearRect(0, 0, width, height);
     drawBackground(time);
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(cameraZoom, cameraZoom);
+    ctx.translate(-width / 2, -height / 2);
     drawTerrain();
     drawCoins(time);
     drawParticles();
-    if (rider) drawBike(ctx, rider.x - cameraX, rider.y, rider.angle, bikes[profile.selected].color, 1);
+    if (rider) drawBike(ctx, rider.x - cameraX, rider.y, rider.angle, bikes[profile.selected].color, 1, bikes[profile.selected], rider.suspension);
     if (mode === "home" && !rider) {
       const demoX = width * 0.72 + Math.sin(time * 0.0007) * 12;
       const demoY = height * 0.68 + Math.sin(time * 0.0015) * 7;
-      drawBike(ctx, demoX, demoY, Math.sin(time * 0.00045) * 0.08, bikes[profile.selected].color, 1.08);
+      drawBike(ctx, demoX, demoY, Math.sin(time * 0.00045) * 0.08, bikes[profile.selected].color, 1.08, bikes[profile.selected]);
     }
+    ctx.restore();
   }
 
   function drawBackground(time) {
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, "#0b1020");
-    gradient.addColorStop(0.62, "#11152a");
-    gradient.addColorStop(1, "#0b0d18");
+    gradient.addColorStop(0, "#050510");
+    gradient.addColorStop(0.62, "#0d1020");
+    gradient.addColorStop(1, "#050510");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
     const glow = ctx.createRadialGradient(width * 0.73, height * 0.35, 0, width * 0.73, height * 0.35, width * 0.45);
@@ -489,13 +675,14 @@
     ctx.strokeStyle = "#7982b00c";
     ctx.lineWidth = 1;
     const horizon = height * 0.57;
+    const parallaxX = (cameraX * 0.035) % 18;
     for (let i = -10; i <= 10; i += 1) {
       ctx.beginPath();
-      ctx.moveTo(width / 2 + i * 18, horizon);
-      ctx.lineTo(width / 2 + i * width * 0.12, height);
+      ctx.moveTo(width / 2 + i * 18 - parallaxX, horizon);
+      ctx.lineTo(width / 2 + i * width * 0.12 - parallaxX, height);
       ctx.stroke();
     }
-    for (let y = horizon; y < height; y += 24) {
+    for (let y = horizon - (cameraX * 0.01) % 24; y < height; y += 24) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(width, y);
@@ -584,9 +771,15 @@
       ctx.beginPath();
       ctx.moveTo(ax, a.y);
       ctx.lineTo(bx, b.y);
-      ctx.shadowColor = a.ramp || b.ramp ? "#f65bdb" : "#54f5e8";
+      const palette = ["#54f5e8", "#f65bdb", "#79ff86", "#aa85ff"];
+      const trackColor = a.platform || b.platform
+        ? "#79ff86"
+        : a.ramp || b.ramp
+          ? "#f65bdb"
+          : palette[Math.floor(score / 25) % palette.length];
+      ctx.shadowColor = trackColor;
       ctx.shadowBlur = 17;
-      ctx.strokeStyle = a.ramp || b.ramp ? "#f65bdb" : "#54f5e8";
+      ctx.strokeStyle = trackColor;
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.shadowBlur = 0;
@@ -647,9 +840,20 @@
     }
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
+    for (const popup of popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, popup.life * 1.5);
+      ctx.fillStyle = popup.color;
+      ctx.shadowColor = popup.color;
+      ctx.shadowBlur = 12;
+      ctx.font = "bold 15px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(popup.text, popup.x - cameraX, popup.y);
+      ctx.restore();
+    }
   }
 
-  function drawBike(target, x, y, angle, color, scale = 1) {
+  function drawBike(target, x, y, angle, color, scale = 1, bike = bikes[profile.selected], suspension = [0, 0]) {
     target.save();
     target.translate(x, y);
     target.rotate(angle);
@@ -659,20 +863,21 @@
     const frame = target.createLinearGradient(-24, -10, 23, 8);
     frame.addColorStop(0, color);
     frame.addColorStop(1, "#f65bdb");
-    for (const wx of [-23, 23]) {
+    for (const [index, wx] of [-23, 23].entries()) {
+      const wheelY = 7 - suspension[index];
       target.save();
       target.shadowColor = color;
       target.shadowBlur = 17;
       target.strokeStyle = color;
       target.lineWidth = 2;
       target.beginPath();
-      target.arc(wx, 7, 11, 0, Math.PI * 2);
+      target.arc(wx, wheelY, 11, 0, Math.PI * 2);
       target.stroke();
       target.shadowBlur = 0;
       target.strokeStyle = "#c5d3eb";
       target.lineWidth = 1;
       target.beginPath();
-      target.arc(wx, 7, 6, 0, Math.PI * 2);
+      target.arc(wx, wheelY, 6, 0, Math.PI * 2);
       target.stroke();
       target.restore();
     }
@@ -681,13 +886,59 @@
     target.strokeStyle = frame;
     target.lineWidth = 3;
     target.beginPath();
-    target.moveTo(-23, 7);
-    target.lineTo(-8, -8);
-    target.lineTo(7, 7);
-    target.lineTo(17, -8);
-    target.lineTo(23, 7);
-    target.moveTo(-8, -8);
-    target.lineTo(14, -8);
+    if (bike.shape === "chopper") {
+      target.moveTo(-23, 7);
+      target.lineTo(-7, -4);
+      target.lineTo(4, 3);
+      target.lineTo(22, -5);
+      target.lineTo(23, 7);
+      target.moveTo(10, -9);
+      target.lineTo(23, -5);
+      target.lineTo(23, 7);
+      target.moveTo(-7, -4);
+      target.lineTo(9, -8);
+    } else if (bike.shape === "sport" || bike.shape === "racer") {
+      target.moveTo(-23, 7);
+      target.lineTo(-11, -8);
+      target.lineTo(3, 4);
+      target.lineTo(13, -9);
+      target.lineTo(23, 7);
+      target.lineTo(16, -5);
+      target.lineTo(0, -10);
+      target.lineTo(-11, -8);
+      if (bike.shape === "racer") {
+        target.moveTo(-13, -8);
+        target.lineTo(-4, -15);
+        target.lineTo(9, -13);
+        target.lineTo(19, -5);
+      }
+    } else if (bike.shape === "tron") {
+      target.moveTo(-23, 7);
+      target.lineTo(-15, -10);
+      target.lineTo(12, -10);
+      target.lineTo(23, 7);
+      target.lineTo(8, 3);
+      target.lineTo(-4, 3);
+      target.closePath();
+    } else if (bike.shape === "buggy") {
+      target.moveTo(-23, 7);
+      target.lineTo(-15, -4);
+      target.lineTo(-9, -13);
+      target.lineTo(10, -13);
+      target.lineTo(19, -4);
+      target.lineTo(23, 7);
+      target.lineTo(8, 1);
+      target.lineTo(-7, 1);
+      target.closePath();
+    } else {
+      target.moveTo(-23, 7);
+      target.lineTo(-8, -8);
+      target.lineTo(7, 7);
+      target.lineTo(17, -8);
+      target.lineTo(23, 7);
+      target.moveTo(-8, -8);
+      target.lineTo(14, -8);
+    }
     target.stroke();
     target.shadowBlur = 0;
     target.fillStyle = "#eaf7ff";
@@ -720,11 +971,11 @@
     preview.height = Math.round(h * ratio);
     previewCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
     previewCtx.clearRect(0, 0, w, h);
-    drawBike(previewCtx, w / 2, h * 0.64, -0.07, bikes[profile.selected].color, 1.8);
+    drawBike(previewCtx, w / 2, h * 0.64, -0.07, bikes[garageSelection].color, 1.8, bikes[garageSelection]);
     previewCtx.save();
-    previewCtx.shadowColor = bikes[profile.selected].color;
+    previewCtx.shadowColor = bikes[garageSelection].color;
     previewCtx.shadowBlur = 12;
-    previewCtx.strokeStyle = bikes[profile.selected].color;
+    previewCtx.strokeStyle = bikes[garageSelection].color;
     previewCtx.globalAlpha = 0.7;
     previewCtx.lineWidth = 2;
     previewCtx.beginPath();
@@ -736,44 +987,45 @@
 
   function renderGarage() {
     $("#wallet").textContent = String(profile.coins);
-    $("#bike-label").textContent = bikes[profile.selected].style;
-    $("#bike-name").textContent = bikes[profile.selected].name;
+    $("#bike-label").textContent = bikes[garageSelection].style;
+    $("#bike-name").textContent = bikes[garageSelection].name;
     const picker = $("#bike-picker");
     picker.replaceChildren();
     bikes.forEach((bike, index) => {
       const button = document.createElement("button");
-      button.className = `bike-choice${profile.selected === index ? " active" : ""}${profile.unlocked.includes(index) ? "" : " locked"}`;
+      button.className = `bike-choice${garageSelection === index ? " active" : ""}${profile.unlocked.includes(index) ? "" : " locked"}`;
       button.type = "button";
-      button.setAttribute("aria-label", `${bike.name}${profile.unlocked.includes(index) ? "" : `, gesperrt, ${bike.price} Münzen`}`);
-      button.setAttribute("aria-pressed", String(profile.selected === index));
+      button.setAttribute("aria-label", `${bike.name}${profile.unlocked.includes(index) ? "" : `, gesperrt, ${bike.price} Diamanten`}`);
+      button.setAttribute("aria-pressed", String(garageSelection === index));
       const swatch = document.createElement("span");
       swatch.className = "swatch";
       swatch.style.color = bike.color;
       swatch.style.backgroundColor = bike.color;
       button.append(swatch);
       button.addEventListener("click", () => {
-        profile.selected = index;
+        garageSelection = index;
         renderGarage();
       });
       picker.append(button);
     });
     const action = $("#garage-action");
-    const unlocked = profile.unlocked.includes(profile.selected);
+    const unlocked = profile.unlocked.includes(garageSelection);
     action.innerHTML = unlocked
       ? 'AUSWÄHLEN <i>↗</i>'
-      : `FÜR ${bikes[profile.selected].price} MÜNZEN FREISCHALTEN <i>↗</i>`;
-    action.disabled = !unlocked && profile.coins < bikes[profile.selected].price;
+      : `FÜR ${bikes[garageSelection].price} DIAMANTEN FREISCHALTEN <i>↗</i>`;
+    action.disabled = !unlocked && profile.coins < bikes[garageSelection].price;
     action.style.opacity = action.disabled ? "0.48" : "1";
     $("#garage-note").textContent = unlocked
-      ? `Ausgewählt: ${bikes[profile.selected].name}. Viel Spaß auf der Strecke.`
-      : profile.coins < bikes[profile.selected].price
-        ? `Noch ${bikes[profile.selected].price - profile.coins} Münzen bis zum neuen Bike.`
-        : "Münzen sammelst du während deiner Runs.";
+      ? `Ausgewählt: ${bikes[garageSelection].name}. Viel Spaß auf der Strecke.`
+      : profile.coins < bikes[garageSelection].price
+        ? `Noch ${bikes[garageSelection].price - profile.coins} Diamanten bis zum neuen Bike.`
+        : "Diamanten sammelst du während deiner Runs.";
     drawPreview();
   }
 
   function openGarage() {
     mode = "garage";
+    garageSelection = profile.selected;
     $("#settings-button").hidden = true;
     showScreen("garage");
     renderGarage();
@@ -787,8 +1039,10 @@
   }
 
   function handleGarageAction() {
-    const selected = profile.selected;
+    const selected = garageSelection;
     if (profile.unlocked.includes(selected)) {
+      profile.selected = selected;
+      saveProfile();
       announce(`${bikes[selected].name} ausgewählt.`);
       closeGarage();
       return;
@@ -797,7 +1051,9 @@
     if (profile.coins < price) return;
     profile.coins -= price;
     profile.unlocked.push(selected);
+    profile.selected = selected;
     saveProfile();
+    refreshBest();
     renderGarage();
     playTone(760, 0.15, "sine", 0.06);
   }
@@ -819,21 +1075,19 @@
   }
 
   const keys = { held: false };
+  const inputs = new Set();
+  function setInput(source, pressed) {
+    if (pressed) inputs.add(source);
+    else inputs.delete(source);
+    setHeld(inputs.size > 0);
+  }
+
   function setHeld(held) {
     if (keys.held === held || mode !== "playing") return;
     keys.held = held;
     if (held) {
       ensureAudio();
-      if (rider.grounded) {
-        rider.vy = -480 - Math.min(100, (rider.vx - 200) * 0.3);
-        rider.grounded = false;
-        rider.airTime = 0;
-        rider.rotationTotal = 0;
-        rider.angularVelocity = -0.4;
-      }
-      rider.angularVelocity -= 0.7;
-    } else if (!rider?.grounded) {
-      rider.angularVelocity = Math.max(1, Math.abs(rider.angularVelocity) * 0.25);
+      if (!rider.grounded) rider.angularVelocity = Math.min(0, rider.angularVelocity) - 0.5;
     }
   }
 
@@ -886,14 +1140,24 @@
     if (mode !== "playing" || event.button !== 0 || event.target.closest("button")) return;
     event.preventDefault();
     canvas.setPointerCapture(event.pointerId);
-    setHeld(true);
+    setInput("pointer", true);
   });
-  $("#game-canvas").addEventListener("pointerup", () => setHeld(false));
-  $("#game-canvas").addEventListener("pointercancel", () => setHeld(false));
+  $("#game-canvas").addEventListener("pointerup", () => setInput("pointer", false));
+  $("#game-canvas").addEventListener("pointercancel", () => setInput("pointer", false));
+  canvas.addEventListener("touchstart", (event) => {
+    if (mode !== "playing") return;
+    event.preventDefault();
+    setInput("touch", true);
+  }, { passive: false });
+  canvas.addEventListener("touchend", (event) => {
+    event.preventDefault();
+    setInput("touch", false);
+  }, { passive: false });
+  canvas.addEventListener("touchcancel", () => setInput("touch", false), { passive: false });
   window.addEventListener("keydown", (event) => {
     if (event.code === "Space" && mode === "playing") {
       event.preventDefault();
-      setHeld(true);
+      setInput("keyboard", true);
     } else if (event.code === "Escape") {
       if (mode === "playing") pauseGame();
       else if (mode === "paused") resumeGame();
@@ -901,15 +1165,14 @@
       else if (mode === "settings") closeSettings();
     }
   });
-  window.addEventListener("keyup", (event) => { if (event.code === "Space") setHeld(false); });
-  window.addEventListener("blur", () => { setHeld(false); if (mode === "playing") pauseGame(); });
+  window.addEventListener("keyup", (event) => { if (event.code === "Space") setInput("keyboard", false); });
+  window.addEventListener("blur", () => { inputs.clear(); setHeld(false); if (mode === "playing") pauseGame(); });
   window.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "playing") pauseGame(); });
 
   function loop(now) {
     const dt = lastTime ? (now - lastTime) / 1000 : 0;
     lastTime = now;
-    frameTime = now;
     update(dt);
     drawScene(now);
     requestAnimationFrame(loop);

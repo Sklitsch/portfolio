@@ -60,14 +60,16 @@ h1 { margin: 18px 0 2px -5px; font-size: clamp(72px, 11vw, 150px); line-height: 
 .decor-b { top: 35%; right: 5%; background: linear-gradient(90deg, transparent, #f65bdb66, transparent); }
 .screen-index { position: absolute; right: 26px; bottom: 29px; color: #6b7188; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; }
 .screen-index span { color: var(--pink); }
-.hud { position: absolute; z-index: 2; top: 20px; left: 24px; display: flex; align-items: flex-start; gap: 28px; pointer-events: none; }
-.hud-score, .hud-best { display: grid; gap: 5px; }
+.hud { position: absolute; z-index: 2; top: 20px; left: 0; width: 100%; height: 54px; pointer-events: none; }
+.hud-score { position: absolute; top: 0; left: 50%; display: grid; gap: 3px; text-align: center; transform: translateX(-50%); }
+.hud-best { position: absolute; top: 3px; left: calc(50% + 70px); }
 .hud-score span, .hud-best span, .result-grid span { color: #8990a9; font-family: var(--mono); font-size: 9px; letter-spacing: .13em; }
 .hud-score strong { font-family: var(--mono); font-size: 25px; font-weight: 500; letter-spacing: .04em; }
 .hud-best strong { font-family: var(--mono); font-size: 13px; font-weight: 500; }
-.hud-coins { display: flex; align-items: center; gap: 6px; margin-top: 19px; color: #f7d56d; font-family: var(--mono); font-size: 13px; }
+.hud-best span { display: flex; align-items: center; gap: 6px; }
+.hud-coins { position: absolute; top: 4px; right: 24px; display: flex; align-items: center; gap: 6px; color: #f7d56d; font-family: var(--mono); font-size: 15px; }
 .coin-icon { font-size: 17px; }
-.pause-button { margin-left: 5px; pointer-events: auto; }
+.pause-button { position: absolute; top: 0; left: 24px; pointer-events: auto; }
 .game-hint { position: absolute; z-index: 2; right: 25px; bottom: 22px; display: flex; align-items: center; gap: 9px; color: #a4a9bd; font-size: 9px; }
 .game-hint .keycap { min-width: 48px; height: 21px; }
 .hint-divider { color: var(--pink); }
@@ -81,18 +83,20 @@ h1 { margin: 18px 0 2px -5px; font-size: clamp(72px, 11vw, 150px); line-height: 
 .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 26px 0; padding: 18px 0; border-top: 1px solid #30364a; border-bottom: 1px solid #30364a; }
 .result-grid div { display: grid; gap: 8px; }
 .result-grid strong { font-family: var(--mono); font-size: 20px; font-weight: 500; }
-.garage-panel { width: min(92%, 540px); padding: 26px 30px 24px; }
+.record-message { margin: 18px 0 -12px; color: var(--cyan); font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-align: center; text-shadow: 0 0 14px var(--cyan); }
+.diamond-balance { margin-top: 10px; color: #f7d56d; }
+.garage-panel { width: min(92%, 590px); min-width: 0; padding: 26px 30px 24px; }
 .garage-heading { display: flex; align-items: flex-start; justify-content: space-between; }
 .garage-heading h2 { margin: 8px 0 0; font-size: 40px; }
 .close-button { width: 32px; height: 32px; font-size: 23px; }
-.bike-preview { height: 168px; margin-top: 12px; background: radial-gradient(ellipse at 50% 72%, #202742, #101422 62%, transparent 63%); }
+.bike-preview { min-width: 0; height: 168px; margin-top: 12px; overflow: hidden; background: radial-gradient(ellipse at 50% 72%, #202742, #101422 62%, transparent 63%); }
 #bike-preview { width: 100%; height: 100%; }
 .bike-info { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 14px; }
 .bike-label { margin: 0 0 4px; color: #959ab1; font-family: var(--mono); font-size: 9px; letter-spacing: .12em; }
 .bike-info h3 { margin: 0; font-size: 23px; letter-spacing: .03em; }
 .wallet { color: #f5d774; font-family: var(--mono); font-size: 13px; }
-.bike-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
-.bike-choice { position: relative; height: 50px; border: 1px solid #333950; background: #111525; }
+.bike-picker { display: flex; min-width: 0; gap: 9px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-color: #4c536d #111525; scrollbar-width: thin; }
+.bike-choice { position: relative; flex: 0 0 62px; height: 50px; border: 1px solid #333950; background: #111525; }
 .bike-choice.active { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); }
 .bike-choice.locked::after { position: absolute; right: 5px; bottom: 2px; content: "🔒"; font-size: 10px; }
 .swatch { display: block; width: 22px; height: 4px; margin: 22px auto; box-shadow: 0 0 10px currentColor; }
@@ -137,9 +141,13 @@ h1 { margin: 18px 0 2px -5px; font-size: clamp(72px, 11vw, 150px); line-height: 
   .modal-card, .garage-panel { padding: 25px 22px; }
   .game-hint { right: 12px; bottom: 12px; gap: 5px; font-size: 7px; letter-spacing: .05em; }
   .game-hint .keycap { min-width: 40px; font-size: 8px; }
-  .hud { top: 14px; left: 14px; gap: 15px; }
+  .hud { top: 14px; }
   .hud-score strong { font-size: 20px; }
-  .pause-button { width: 35px; height: 35px; }
+  .hud-best { top: 0; left: calc(50% + 57px); }
+  .hud-best span { font-size: 7px; }
+  .hud-best strong { font-size: 11px; }
+  .hud-coins { top: 3px; right: 12px; }
+  .pause-button { left: 12px; width: 35px; height: 35px; }
   .footer { font-size: 7px; }
 }
 @media (max-height: 600px) and (min-width: 651px) {

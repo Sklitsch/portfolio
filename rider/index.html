@@ -21,10 +21,10 @@
         <canvas id="game-canvas" aria-label="Spielszene: Motorrad auf einer Neonstrecke"></canvas>
         <div class="scanlines" aria-hidden="true"></div>
         <div class="hud" id="game-hud" hidden>
-          <div class="hud-score"><span>STRECKE</span><strong id="score">000000</strong></div>
-          <div class="hud-best"><span>BEST</span><strong id="hud-best">000000</strong></div>
-          <div class="hud-coins"><span class="coin-icon">✦</span><strong id="run-coins">0</strong></div>
           <button class="icon-button pause-button" id="pause-button" type="button" aria-label="Spiel pausieren">Ⅱ</button>
+          <div class="hud-score"><span>PUNKTE</span><strong id="score">000000</strong></div>
+          <div class="hud-best"><span>BEST <strong id="hud-best">000000</strong></span></div>
+          <div class="hud-coins"><span class="coin-icon">◇</span><strong id="run-coins">0</strong></div>
         </div>
         <div class="screen" id="home-screen">
           <div class="hero-copy">
@@ -34,8 +34,9 @@
             <p class="hero-description">Dreh dich. Land sauber. Fahr weiter.<br>Wie weit schaffst du es?</p>
             <button class="primary-button" id="play-button" type="button"><span>▶</span> SPIELEN <i>↗</i></button>
             <div class="best-line">PERSÖNLICHER REKORD <strong id="home-best">000000</strong></div>
+            <div class="best-line diamond-balance">DIAMANTEN <strong id="home-coins">0</strong></div>
           </div>
-          <div class="home-tip"><span class="keycap">SPACE</span><span>HALTEN &amp; LOSLASSEN ZUM ROTIEREN</span></div>
+          <div class="home-tip"><span class="keycap">SPACE</span><span>HALTEN = GAS / IN DER LUFT BACKFLIP</span></div>
           <button class="menu-link garage-link" id="garage-button" type="button"><span class="menu-icon">⌘</span> GARAGE <span class="menu-arrow">↗</span></button>
           <div class="home-decor decor-a"></div><div class="home-decor decor-b"></div>
           <div class="screen-index">01 <span>/</span> 04</div>
@@ -53,7 +54,8 @@
         <div class="screen modal-screen" id="over-screen" hidden>
           <div class="modal-card">
             <p class="kicker">RUN BEENDET</p><h2>WIPEOUT<span class="title-period">.</span></h2>
-            <div class="result-grid"><div><span>STRECKE</span><strong id="final-score">0</strong></div><div><span>BEST</span><strong id="final-best">0</strong></div><div><span>✦ MÜNZEN</span><strong id="final-coins">0</strong></div></div>
+            <p class="record-message" id="record-message" hidden>NEUER HIGH-SCORE!</p>
+            <div class="result-grid"><div><span>PUNKTE</span><strong id="final-score">0</strong></div><div><span>BEST</span><strong id="final-best">0</strong></div><div><span>◇ DIAMANTEN</span><strong id="final-coins">0</strong></div></div>
             <button class="primary-button" id="retry-button" type="button"><span>↻</span> NOCHMAL <i>↗</i></button>
             <button class="text-button" id="over-home-button" type="button">ZUM HAUPTMENÜ</button>
           </div>
@@ -63,7 +65,7 @@
           <div class="garage-panel">
             <div class="garage-heading"><div><p class="kicker">DEIN FUHRPARK</p><h2>GARAGE<span class="title-period">.</span></h2></div><button class="close-button" id="garage-close" type="button" aria-label="Garage schließen">×</button></div>
             <div class="bike-preview"><canvas id="bike-preview" aria-label="Vorschau des ausgewählten Motorrads"></canvas></div>
-            <div class="bike-info"><div><p class="bike-label" id="bike-label">01 / STARTER</p><h3 id="bike-name">VECTOR</h3></div><strong class="wallet"><span>✦</span> <b id="wallet">0</b></strong></div>
+            <div class="bike-info"><div><p class="bike-label" id="bike-label">01 / STARTER</p><h3 id="bike-name">VECTOR</h3></div><strong class="wallet"><span>◇</span> <b id="wallet">0</b></strong></div>
             <div class="bike-picker" id="bike-picker" aria-label="Motorräder"></div>
             <button class="primary-button garage-action" id="garage-action" type="button">AUSWÄHLEN <i>↗</i></button>
             <p class="garage-note" id="garage-note">Münzen sammelst du während deiner Runs.</p>
@@ -80,7 +82,7 @@
         </div>
 
         <button class="menu-link settings-link" id="settings-button" type="button"><span class="menu-icon">⚙</span> SETTINGS <span class="menu-arrow">↗</span></button>
-        <div class="game-hint" id="game-hint" hidden><span class="keycap">SPACE</span> HALTEN ZUM BACKFLIP <span class="hint-divider">·</span> LOSLASSEN ZUM STABILISIEREN</div>
+        <div class="game-hint" id="game-hint" hidden><span class="keycap">SPACE</span> GAS AM BODEN · BACKFLIP IN DER LUFT <span class="hint-divider">·</span> LOSLASSEN = STABIL</div>
       </section>
       <footer class="footer"><span>© RIDER / NEON DIVISION</span><span>BUILT FOR THE LONG WAY <b>↗</b></span></footer>
     </main>
