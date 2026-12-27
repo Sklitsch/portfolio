@@ -3,6 +3,10 @@
 
   const STORE_KEY = "rider-neon-run-v1";
   const GRAVITY = 760;
+  const BIKE_SCALE = 0.8;
+  const WHEEL_BASE = 46 * BIKE_SCALE;
+  const WHEEL_RADIUS = 11 * BIKE_SCALE;
+  const WHEEL_OFFSET_Y = 7 * BIKE_SCALE;
   const RAMP_LAUNCH_SPEED = 450;
   const SAFE_FLIGHT_TIME = (RAMP_LAUNCH_SPEED + Math.sqrt(RAMP_LAUNCH_SPEED ** 2 + 2 * GRAVITY * 28)) / GRAVITY;
   const bikes = [
@@ -129,7 +133,7 @@
     const baseY = height * 0.72;
     rider = {
       x: 120,
-      y: baseY - 18,
+      y: baseY - WHEEL_OFFSET_Y - WHEEL_RADIUS,
       vx: 0,
       vy: 0,
       angle: 0,
@@ -138,6 +142,7 @@
       airTime: 0,
       rotationTotal: 0,
       creditedFlips: 0,
+      jumpFlipPoints: 0,
       suspension: [0, 0],
       lastGroundSlope: 0,
       lastGroundRamp: false,
@@ -393,8 +398,6 @@
 
   function simulatePhysicsStep(dt) {
     const oldGrounded = rider.grounded;
-    const wheelRadius = 11;
-    const wheelBase = 46;
     rider.suspension[0] *= Math.exp(-9 * dt);
     rider.suspension[1] *= Math.exp(-9 * dt);
     if (rider.grounded) {
@@ -416,6 +419,7 @@
       if (completedFlips > rider.creditedFlips) {
         const earned = completedFlips - rider.creditedFlips;
         rider.creditedFlips = completedFlips;
+        rider.jumpFlipPoints += earned;
         bonusScore += earned;
         const flipLabel = earned === 1 ? "FLIP!" : earned === 2 ? "DOUBLE FLIP!" : `MULTI FLIP! ×${earned}`;
         showPopup(flipLabel, rider.x, rider.y - 40, "#c96e4b");
@@ -424,10 +428,10 @@
       }
     }
     const wheels = [
-      worldPoint(rider, -wheelBase / 2, 7 - rider.suspension[0]),
-      worldPoint(rider, wheelBase / 2, 7 - rider.suspension[1]),
+      worldPoint(rider, -WHEEL_BASE / 2, WHEEL_OFFSET_Y - rider.suspension[0]),
+      worldPoint(rider, WHEEL_BASE / 2, WHEEL_OFFSET_Y - rider.suspension[1]),
     ];
-    if (chassisCollides()) {
+    if (riderCollides()) {
       crashAt(rider.x, rider.y);
       return;
     }
@@ -438,7 +442,7 @@
       const ground = groundAt(wheel.x);
       if (ground) {
         const normalScale = Math.max(0.5, Math.cos(ground.slope));
-        const penetration = wheelRadius - (ground.y - wheel.y) * normalScale;
+        const penetration = WHEEL_RADIUS - (ground.y - wheel.y) * normalScale;
         if (penetration < 0) continue;
         contacts.push({
           ground,
@@ -456,14 +460,11 @@
       if (isLanding) {
         const landingAngle = normalizeAngle(rider.angle - trackSlope);
         const normalImpactSpeed = Math.max(0, -rider.vx * Math.sin(trackSlope) + rider.vy * Math.cos(trackSlope));
-        const safeAngle = Math.abs(landingAngle) <= 35 * Math.PI / 180;
-        const safeSpeed = normalImpactSpeed < 570;
-        const safeSpin = Math.abs(rider.angularVelocity) < 5;
-        if (!safeAngle || !safeSpeed || !safeSpin) {
+        if (Math.cos(landingAngle) <= 0) {
           crashAt(rider.x, rider.y);
           return;
         }
-        const compression = Math.min(5, normalImpactSpeed * 0.008);
+        const compression = Math.min(5 * BIKE_SCALE, normalImpactSpeed * 0.008);
         for (const contact of contacts) {
           rider.suspension[contact.index] = Math.max(rider.suspension[contact.index], compression);
         }
@@ -472,14 +473,15 @@
         rider.angle = trackSlope;
         rider.lastGroundSlope = trackSlope;
         rider.lastGroundRamp = false;
-        const perfect = rider.airTime >= 0.3
+        const perfect = contacts.length === 2
+          && rider.airTime >= 0.3
           && Math.abs(landingAngle) < 0.065
           && Math.abs(rider.angularVelocity) < 1.1;
         if (perfect) {
-          bonusScore += 2;
+          bonusScore += rider.jumpFlipPoints;
           rider.vx = Math.min(430, rider.vx + 90);
           boostTimer = 0.7;
-          showPopup("PERFECT!", rider.x, rider.y - 65, "#d3a85e");
+          showPopup(rider.jumpFlipPoints ? "PERFECT! ×2" : "PERFECT!", rider.x, rider.y - 65, "#d3a85e");
           burstParticles(rider.x, rider.y, bikes[profile.selected].color, 12);
           playTone(880, 0.12, "sine", 0.07);
         } else {
@@ -491,6 +493,7 @@
         rider.airTime = 0;
         rider.rotationTotal = 0;
         rider.creditedFlips = 0;
+        rider.jumpFlipPoints = 0;
       } else {
         rider.grounded = true;
         rider.angle += (trackSlope - rider.angle) * 0.22;
@@ -504,7 +507,7 @@
       });
       rider.y += bodyShifts.reduce((sum, shift) => sum + shift, 0) / bodyShifts.length;
       if (!isLanding) rider.vy = 0;
-      if (chassisCollides()) {
+      if (riderCollides()) {
         crashAt(rider.x, rider.y);
         return;
       }
@@ -514,6 +517,7 @@
         rider.airTime = 0;
         rider.rotationTotal = 0;
         rider.creditedFlips = 0;
+        rider.jumpFlipPoints = 0;
         if (rider.lastGroundRamp && rider.vx >= 155) rider.vy = Math.min(rider.vy, -RAMP_LAUNCH_SPEED);
         else if (rider.lastGroundSlope < -0.52 && rider.vx >= 125) rider.vy = Math.min(rider.vy, -220);
         rider.lastGroundRamp = false;
@@ -525,7 +529,7 @@
     }
     if (rider.y > Math.max(height + 80, highestTrackY + 150) || rider.x < cameraX - 100) crashAt(rider.x, rider.y);
     if (rider.grounded && keys.held && profile.effects && trailTimer <= 0) {
-      const rearWheel = worldPoint(rider, -wheelBase / 2, 7 - rider.suspension[0]);
+      const rearWheel = worldPoint(rider, -WHEEL_BASE / 2, WHEEL_OFFSET_Y - rider.suspension[0]);
       burstParticles(rearWheel.x, rearWheel.y, bikes[profile.selected].color, 1);
       trailTimer = 0.035;
     }
@@ -552,33 +556,18 @@
     };
   }
 
-  function chassisCollides() {
-    const hull = [
-      { x: -15, y: -7 },
-      { x: 12, y: -7 },
-      { x: 18, y: -4 },
-      { x: 10, y: -12 },
-      { x: 4, y: -17 },
-      { x: 0, y: -19 },
-      { x: -5, y: -16 },
+  function riderCollides() {
+    const bodyPoints = [
+      { x: 1, y: -13, radius: 4.5 },
+      { x: 0, y: -19, radius: 4 },
     ];
-    for (let i = 0; i < hull.length; i += 1) {
-      const start = hull[i];
-      const end = hull[(i + 1) % hull.length];
-      const length = Math.hypot(end.x - start.x, end.y - start.y);
-      const samples = Math.max(1, Math.ceil(length / 4));
-      for (let sample = 0; sample <= samples; sample += 1) {
-        const t = sample / samples;
-        const point = worldPoint(rider, start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t);
-        const ground = groundAt(point.x);
-        const normalScale = ground ? Math.max(0.5, Math.cos(ground.slope)) : 1;
-        if (ground && (ground.y - point.y) * normalScale <= 2.5) return true;
-      }
+    for (const body of bodyPoints) {
+      const point = worldPoint(rider, body.x * BIKE_SCALE, body.y * BIKE_SCALE);
+      const ground = groundAt(point.x);
+      if (!ground) continue;
+      const normalScale = Math.max(0.5, Math.cos(ground.slope));
+      if ((ground.y - point.y) * normalScale <= body.radius * BIKE_SCALE) return true;
     }
-    const head = worldPoint(rider, 0, -19);
-    const headGround = groundAt(head.x);
-    const headNormalScale = headGround ? Math.max(0.5, Math.cos(headGround.slope)) : 1;
-    if (headGround && (headGround.y - head.y) * headNormalScale <= 5) return true;
     return false;
   }
 
@@ -650,11 +639,11 @@
     drawTerrain();
     drawCoins(time);
     drawParticles();
-    if (rider) drawBike(ctx, rider.x - cameraX, rider.y, rider.angle, bikes[profile.selected].color, 1, bikes[profile.selected], rider.suspension);
+    if (rider) drawBike(ctx, rider.x - cameraX, rider.y, rider.angle, bikes[profile.selected].color, BIKE_SCALE, bikes[profile.selected], rider.suspension);
     if (mode === "home" && !rider) {
       const demoX = width * 0.72 + Math.sin(time * 0.0007) * 12;
       const demoY = height * 0.68 + Math.sin(time * 0.0015) * 7;
-      drawBike(ctx, demoX, demoY, Math.sin(time * 0.00045) * 0.08, bikes[profile.selected].color, 1.08, bikes[profile.selected]);
+      drawBike(ctx, demoX, demoY, Math.sin(time * 0.00045) * 0.08, bikes[profile.selected].color, BIKE_SCALE * 1.08, bikes[profile.selected]);
     }
     ctx.restore();
   }
@@ -864,7 +853,7 @@
     frame.addColorStop(0, color);
     frame.addColorStop(1, "#c96e4b");
     for (const [index, wx] of [-23, 23].entries()) {
-      const wheelY = 7 - suspension[index];
+      const wheelY = 7 - suspension[index] / scale;
       target.save();
       target.shadowColor = color;
       target.shadowBlur = 4;
@@ -971,7 +960,7 @@
     preview.height = Math.round(h * ratio);
     previewCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
     previewCtx.clearRect(0, 0, w, h);
-    drawBike(previewCtx, w / 2, h * 0.64, -0.07, bikes[garageSelection].color, 1.8, bikes[garageSelection]);
+    drawBike(previewCtx, w / 2, h * 0.64, -0.07, bikes[garageSelection].color, 1.45, bikes[garageSelection]);
     previewCtx.save();
     previewCtx.shadowColor = bikes[garageSelection].color;
     previewCtx.shadowBlur = 3;
